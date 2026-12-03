@@ -259,6 +259,25 @@ function buildWasher(p) { return merge([ringGeo(p.od, p.id, p.t)]); }
 // ---- スペーサー ----
 function buildSpacer(p) { return merge([ringGeo(p.od, p.id, p.len)]); }
 
+// ---- 四角筒（口の内側寸法＋壁の厚さ＋長さ。立てて印刷する向き） ----
+function buildRectTube(p) {
+  const ow = p.iw + 2 * p.wall, od = p.idp + 2 * p.wall;
+  const shape = new THREE.Shape();
+  shape.moveTo(-ow / 2, -od / 2);
+  shape.lineTo(ow / 2, -od / 2);
+  shape.lineTo(ow / 2, od / 2);
+  shape.lineTo(-ow / 2, od / 2);
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(-p.iw / 2, -p.idp / 2);
+  hole.lineTo(-p.iw / 2, p.idp / 2);
+  hole.lineTo(p.iw / 2, p.idp / 2);
+  hole.lineTo(p.iw / 2, -p.idp / 2);
+  hole.closePath();
+  shape.holes.push(hole);
+  return merge([new THREE.ExtrudeGeometry(shape, { depth: p.len, bevelEnabled: false })]);
+}
+
 // ---- ヒンジ（開いて平ら＝印刷向き） ----
 // 羽の内側の縁は段々にして、相手のバレルと当たらないようにする。バレルは中空、ピンは別部品で軸上に置く。
 function buildHinge(p) {
@@ -354,7 +373,12 @@ const PARTS = {
   knob:   { label: 'ノブボルト', build: buildKnobBolt, file: 'ノブボルト', fields: [
     { key: 'knobD', label: 'ノブの直径', def: s => s.knobD },
     { key: 'knobH', label: 'ノブの高さ', def: () => 12 },
-    { key: 'len',   label: '軸の長さ',   def: () => 12 } ] }
+    { key: 'len',   label: '軸の長さ',   def: () => 12 } ] },
+  tube:   { label: '四角筒',     build: buildRectTube, file: '四角筒', noSize: true, fields: [
+    { key: 'iw',   label: '口の横（内側）', def: () => 144 },
+    { key: 'idp',  label: '口のたて（内側）', def: () => 19 },
+    { key: 'wall', label: '壁の厚さ',       def: () => 0.9 },
+    { key: 'len',  label: '長さ',           def: () => 40 } ] }
 };
 let curPart = 'nut';
 let curSize = 'M3';
@@ -500,7 +524,7 @@ document.getElementById('exportBtn').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${PARTS[curPart].file}${curSize}.stl`;
+  a.download = PARTS[curPart].noSize ? `${PARTS[curPart].file}.stl` : `${PARTS[curPart].file}${curSize}.stl`;
   document.body.appendChild(a);
   a.click();
   a.remove();
